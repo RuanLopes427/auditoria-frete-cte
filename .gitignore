@@ -1,0 +1,21 @@
+# Segredos. O padrao com * cobre copias acidentais (.env.bak, .env.old), que e
+# como um segredo costuma vazar para um repositorio.
+.env*
+!.env.example
+.tokens.json
+
+# Dados da empresa e de terceiros; produtos de execucao.
+empresas.toml
+fornecedores.xlsx
+saida/
+logs/
+backup/
+# Dumps do migrar_nuvem.py, caso algum caia fora de backup/. Ancorado na raiz e
+# com o prefixo do nome: um "*.sql" solto excluiria o schema.sql e o
+# preparar_banco.sql, que sao codigo e precisam estar versionados.
+/sieg-*.sql
+
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

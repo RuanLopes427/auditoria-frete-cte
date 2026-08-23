@@ -1,0 +1,16 @@
+# Filiais do grupo. E o que permite a view vw_cte resolver o papel de cada
+# CNPJ no CT-e -- a razao social do XML nao serve, porque cada transportadora
+# escreve de um jeito ("DISTRIBUIDORA EXEMPLO LTDA - PE" etc).
+#
+# Copie para empresas.toml e ajuste. Aplique com:
+#   python -m sieg_cte --criar-schema
+
+[[empresa]]
+cnpj = "10203040000555"
+nome = "Distribuidora Exemplo de Pecas Ltda"
+apelido = "PE - 0555"
+
+[[empresa]]
+cnpj = "10203040000121"
+nome = "Distribuidora Exemplo de Pecas Ltda"
+apelido = "Matriz - 0121"

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CTe xmlns="http://www.portalfiscal.inf.br/cte">
+  <infCte versao="3.00" Id="CTe35260812345678000199570010000012351123456780">
+    <ide>
+      <cUF>35</cUF>
+      <CFOP>6353</CFOP>
+      <natOp>TRANSPORTE INTERESTADUAL</natOp>
+      <mod>57</mod>
+      <serie>1</serie>
+      <nCT>1235</nCT>
+      <dhEmi>2026-08-20T09:00:00-03:00</dhEmi>
+      <tpCTe>1</tpCTe>
+      <UFIni>MG</UFIni>
+      <UFFim>SP</UFFim>
+      <toma4>
+        <toma>4</toma>
+        <CNPJ>12345678000199</CNPJ>
+        <IE>123456789</IE>
+        <xNome>COMERCIO DESTINATARIO LTDA</xNome>
+      </toma4>
+    </ide>
+    <emit>
+      <CNPJ>11222333000181</CNPJ>
+      <xNome>TRANSPORTADORA EXEMPLO LTDA</xNome>
+    </emit>
+    <rem>
+      <CPF>12345678901</CPF>
+      <xNome>REMETENTE PESSOA FISICA</xNome>
+    </rem>
+    <dest>
+      <CNPJ>12345678000199</CNPJ>
+      <xNome>COMERCIO DESTINATARIO LTDA</xNome>
+    </dest>
+    <vPrest>
+      <vTPrest>340.00</vTPrest>
+      <vRec>340.00</vRec>
+    </vPrest>
+    <imp>
+      <ICMS>
+        <ICMSSN>
+          <CST>90</CST>
+          <indSN>1</indSN>
+        </ICMSSN>
+      </ICMS>
+    </imp>
+  </infCte>
+</CTe>

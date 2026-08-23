@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<procEventoCTe xmlns="http://www.portalfiscal.inf.br/cte" versao="3.00">
+  <eventoCTe versao="3.00">
+    <infEvento Id="ID11011135260812345678000199570010000012351123456780001">
+      <cOrgao>35</cOrgao>
+      <tpAmb>1</tpAmb>
+      <CNPJ>11222333000181</CNPJ>
+      <chCTe>35260812345678000199570010000012351123456780</chCTe>
+      <dhEvento>2026-08-21T10:15:00-03:00</dhEvento>
+      <tpEvento>110111</tpEvento>
+      <nSeqEvento>1</nSeqEvento>
+      <detEvento versaoEvento="3.00">
+        <evCancCTe>
+          <descEvento>Cancelamento</descEvento>
+          <nProt>135260009988777</nProt>
+          <xJust>ERRO NA EMISSAO DO DOCUMENTO FISCAL</xJust>
+        </evCancCTe>
+      </detEvento>
+    </infEvento>
+  </eventoCTe>
+  <retEventoCTe versao="3.00">
+    <infEvento>
+      <tpAmb>1</tpAmb>
+      <verAplic>SP_CTE_PL_300</verAplic>
+      <cOrgao>35</cOrgao>
+      <cStat>135</cStat>
+      <xMotivo>Evento registrado e vinculado a CT-e</xMotivo>
+      <chCTe>35260812345678000199570010000012351123456780</chCTe>
+      <tpEvento>110111</tpEvento>
+      <nSeqEvento>1</nSeqEvento>
+      <dhRegEvento>2026-08-21T10:15:30-03:00</dhRegEvento>
+      <nProt>135260009988778</nProt>
+    </infEvento>
+  </retEventoCTe>
+</procEventoCTe>

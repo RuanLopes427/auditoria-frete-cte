@@ -1,0 +1,182 @@
+# Coleta de CT-e e NF-e do SIEG, rodando no GitHub em vez da maquina do
+# escritorio.
+#
+# Grava direto no Supabase. Nao precisa de nada ligado aqui.
+name: Extracao de CT-e e NF-e
+
+# ORCAMENTO DE MINUTOS - ler antes de aumentar a frequencia ou a janela.
+#
+# A API entrega 50 documentos por requisicao e aceita 2 requisicoes por minuto.
+# Esse tempo e piso fisico: quase tudo e espera pelo limite de vazao, e o
+# GitHub cobra minuto de relogio - espera custa igual a trabalho.
+#
+# A janela de chegada NAO tem salto: `_por_upload` rebaixa tudo o que esta na
+# janela em toda execucao, porque o banco nao guarda data de chegada para
+# comparar. O custo de uma execucao e (paginas da janela) / 2 minutos.
+#
+# ATENCAO ao contar: `dias` conta para TRAS, entao a janela fica com dias+1
+# dias. dias=2 (o padrao daqui) da uma janela de 3 dias.
+#
+# A janela existe para pegar documento atrasado - e o filtro busca por data de
+# CHEGADA ao cofre, entao um CT-e emitido ha duas semanas mas que so chegou ao
+# Cofre hoje ja seria pego pela janela de hoje, de qualquer tamanho. O que a
+# janela realmente cobre e outra coisa: o campo DataUpload do SIEG pode ficar
+# gravado com uma data anterior a quando o documento fica de fato consultavel
+# por esta API - se isso passar de 2 dias, a janela antiga (dias=1) deixava o
+# documento escapar para sempre, porque a proxima execucao ja nao olha mais
+# tao para tras.
+#
+# Volume medio REAL medido (dia corrido, cofre inteiro, ~22 dias de agosto):
+# CT-e ~1.270/dia, NF-e ~500/dia. Isto e diferente do volume de PICO num dia
+# util (~1.650 CT-e, ~880 NF-e) porque mistura fim de semana, que e bem mais
+# fraco - usar o pico em vez da media superestimaria o custo mensal.
+#
+# CT-e e NF-e NAO rodam na mesma frequencia. CT-e e o dado primario (custo do
+# frete): 1x/dia, todo dia. NF-e e dado de apoio (classifica a operacao):
+# 1x/dia, so dias uteis - o volume e menor e a folga extra nao compensa gastar
+# minuto em fim de semana parado.
+#
+#   CT-e  1x/dia, 30 execucoes, janela 3d, ~1.270/dia -> ~1.143 min/mes
+#   NF-e  1x/dia, 22 execucoes, janela 3d, ~  500/dia -> ~  330 min/mes
+#   TOTAL                                              -> ~1.473 min/mes
+#
+# A conta gratuita da 2.000 minutos/mes em repositorio privado - margem de
+# ~527 min (26%). Dobrar a janela custa o mesmo que dobrar a frequencia (o
+# orcamento depende so do produto janela x execucoes), entao qualquer um dos
+# dois que crescer sozinho volta a apertar a conta.
+#
+# Em repositorio publico os minutos sao ilimitados e essa conta deixa de
+# apertar - mas ai o cuidado passa a ser outro: nenhum dado de empresa pode
+# estar versionado, nem no codigo, nem em fixture de teste, nem no historico
+# de commits.
+on:
+  schedule:
+    # CT-e: 1x/dia, todo dia (inclusive fim de semana - documento continua
+    # chegando), as 07h de Brasilia (UTC-3, dai o deslocamento de 3h no cron).
+    - cron: "0 10 * * *"
+    # NF-e: 1x/dia, so dias uteis, as 11h de Brasilia - fora do horario do
+    # CT-e para reduzir a chance de fila mesmo com atraso do agendador do
+    # GitHub (o concurrency cobre o caso de colidir mesmo assim).
+    - cron: "0 14 * * 1-5"
+  # Permite disparar na mao pela aba Actions - por exemplo para recuperar
+  # documento atrasado (chegou ao Cofre depois da ultima janela) ou refazer um
+  # periodo maior depois de uma sequencia de falhas.
+  workflow_dispatch:
+    inputs:
+      tipo:
+        description: "O que baixar"
+        type: choice
+        options: [ambos, cte, nfe]
+        default: ambos
+      dias:
+        description: "Dias para tras (0 = so hoje). A janela fica com dias+1 dias"
+        required: false
+        default: "2"
+
+concurrency:
+  group: extracao-sieg
+  cancel-in-progress: false
+
+jobs:
+  extrair:
+    runs-on: ubuntu-latest
+    # Pior caso por execucao, com a janela de 3 dias e volume de PICO (nao a
+    # media): CT-e ~50 min + NF-e ~27 min = ~77 min no disparo manual --tipo
+    # ambos. O teto tambem existe para um travamento nao consumir a cota do
+    # mes inteiro sozinho.
+    timeout-minutes: 90
+    env:
+      TZ: America/Recife
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Baixar CT-e do cofre e carregar no banco
+        # !cancelled() na frente: sem isso, se este step falhar (alarme de
+        # silencio = saida 1), o GitHub pula os steps seguintes por padrao e o
+        # NF-e nunca rodaria. `always()` resolveria isso mas tambem rodaria o
+        # NF-e depois de um cancelamento manual da execucao - !cancelled() roda
+        # apos falha, mas ainda para tudo se alguem cancelar de proposito.
+        if: >
+          !cancelled() && (
+          (github.event_name == 'schedule' && github.event.schedule == '0 10 * * *') ||
+          (github.event_name == 'workflow_dispatch' && contains(fromJSON('["cte","ambos"]'), github.event.inputs.tipo))
+          )
+        env:
+          SIEG_API_KEY: ${{ secrets.SIEG_API_KEY }}
+          SIEG_CLIENT_ID: ${{ secrets.SIEG_CLIENT_ID }}
+          SIEG_SECRET_KEY: ${{ secrets.SIEG_SECRET_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          dias="${{ github.event.inputs.dias || '2' }}"
+          de=$(date -d "$dias days ago" +%F)
+          ate=$(date +%F)
+          echo "CT-e - janela de chegada ao cofre: $de a $ate"
+          python -m sieg_cte \
+            --upload-de "$de" \
+            --upload-ate "$ate" \
+            --banco \
+            --sem-planilha
+
+      - name: Baixar NF-e do cofre e carregar no banco
+        # Mesmo motivo do !cancelled() acima: independe do CT-e ter falhado.
+        if: >
+          !cancelled() && (
+          (github.event_name == 'schedule' && github.event.schedule == '0 14 * * 1-5') ||
+          (github.event_name == 'workflow_dispatch' && contains(fromJSON('["nfe","ambos"]'), github.event.inputs.tipo))
+          )
+        env:
+          SIEG_API_KEY: ${{ secrets.SIEG_API_KEY }}
+          SIEG_CLIENT_ID: ${{ secrets.SIEG_CLIENT_ID }}
+          SIEG_SECRET_KEY: ${{ secrets.SIEG_SECRET_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          dias="${{ github.event.inputs.dias || '2' }}"
+          de=$(date -d "$dias days ago" +%F)
+          ate=$(date +%F)
+          echo "NF-e - janela de chegada ao cofre: $de a $ate"
+          python -m sieg_cte \
+            --xml-type 1 \
+            --upload-de "$de" \
+            --upload-ate "$ate" \
+            --banco \
+            --sem-planilha \
+            --sem-eventos
+
+      - name: Avisar por e-mail os CT-e com CIF cobrado indevidamente
+        # Roda depois das duas cargas, em toda execucao - inclusive quando uma
+        # delas falha (mesmo motivo do !cancelled() acima): a divergencia pode
+        # ter entrado no banco antes do passo quebrar, e segurar o aviso ate a
+        # proxima execucao seria perder um dia por um erro que nao e dela.
+        #
+        # Custa uma consulta ao banco. Na maioria das execucoes nao ha nada
+        # novo e nenhum e-mail sai - a tabela aviso_divergencia guarda o que ja
+        # foi comunicado.
+        #
+        # Sem os secrets de SMTP este passo REPROVA, de proposito: um aviso que
+        # falha calado e pior que aviso nenhum, porque cria a impressao de que
+        # esta tudo certo. Os secrets sao SMTP_USUARIO, SMTP_SENHA e AVISO_PARA
+        # (SMTP_HOST, SMTP_PORTA e AVISO_DE tem padrao e sao opcionais).
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORTA: ${{ secrets.SMTP_PORTA }}
+          SMTP_USUARIO: ${{ secrets.SMTP_USUARIO }}
+          SMTP_SENHA: ${{ secrets.SMTP_SENHA }}
+          AVISO_DE: ${{ secrets.AVISO_DE }}
+          AVISO_PARA: ${{ secrets.AVISO_PARA }}
+        run: python -m sieg_cte.aviso
+
+      # O CLI sai com codigo 1 quando um dia util fecha sem nenhum documento
+      # daquele tipo. Isso reprova o passo de proposito: e assim que se fica
+      # sabendo que a captura parou, sem depender de alguem abrir o log. Um
+      # step reprovado nao impede o outro de rodar (sao independentes), mas o
+      # job inteiro fica marcado como falho - o e-mail do GitHub chega igual.
